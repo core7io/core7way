@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS revisions (
+ revision INTEGER PRIMARY KEY,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ library TEXT NOT NULL CHECK(json_valid(library))
+);

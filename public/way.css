@@ -1,0 +1,150 @@
+:root {
+  font: 16px/1.55 system-ui;
+  color: #24272b;
+  background: #f7f8fa;
+  --accent: #3846b9;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2 {
+  margin: 0;
+}
+header,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  border-bottom: 1px solid #ddd;
+  background: white;
+  padding: 16px 5vw;
+}
+strong,
+.row h1 {
+  margin-right: auto;
+  letter-spacing: -0.04em;
+}
+strong {
+  font-size: 20px;
+}
+b {
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: #222;
+  color: white;
+  margin-right: 5px;
+}
+main {
+  margin: 36px auto;
+  width: min(90%, 1120px);
+}
+form,
+article,
+aside {
+  background: white;
+  border: 1px solid #dde0e6;
+  padding: 28px;
+  border-radius: 18px;
+}
+form {
+  max-width: 450px;
+  margin: 12vh auto;
+}
+label,
+span,
+p {
+  color: #586276;
+}
+label,
+span {
+  font-size: 14px;
+}
+input,
+select,
+textarea,
+button {
+  border: 1px solid #d7dbe1;
+  background: white;
+  border-radius: 9px;
+  padding: 9px 13px;
+  font: inherit;
+  color: inherit;
+}
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin: 6px 0 18px;
+}
+button {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+}
+button:hover,
+button.selected {
+  background: #eceeff;
+  color: var(--accent);
+}
+button.accent {
+  background: var(--accent);
+  color: white;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 290px 1fr;
+  gap: 20px;
+}
+aside {
+  padding: 18px;
+}
+article {
+  min-width: 0;
+}
+.row {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+#list button {
+  display: block;
+  border: 0;
+  width: 100%;
+  text-align: left;
+}
+small {
+  color: var(--accent);
+  font-weight: 650;
+  letter-spacing: 0.09em;
+}
+pre,
+textarea {
+  font:
+    14px/1.7 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+textarea {
+  height: 55vh;
+}
+#error {
+  color: #a12636;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  #list {
+    max-height: 170px;
+    overflow: auto;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+}

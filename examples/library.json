@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "profiles": [
+    {
+      "id": "team",
+      "notes": "Use the team's terminology and verify examples with the operator.",
+      "include": ["build-capability", "equipment-loans", "loan-checks"]
+    },
+    {
+      "id": "workshop",
+      "parent": "team",
+      "repo": "example/workshop",
+      "notes": "Equipment is tracked by serial number."
+    }
+  ],
+  "items": [
+    {
+      "kind": "skill",
+      "id": "build-capability",
+      "title": "Build a capability",
+      "summary": "Turn an operating need into an owner-tested workflow.",
+      "body": "# Build a capability\n\nWalk through one real example with the operator. Check which records, views and tools already exist. Describe the smallest change and who can use it. Demonstrate the ordinary case, an exception and a reversal with sample data. Show the result and any decisions still needed. Leave activation to the host's approval process."
+    },
+    {
+      "kind": "pattern",
+      "id": "equipment-loans",
+      "title": "Equipment lending",
+      "summary": "Track borrowers, due dates and returns. Pair with loan-checks.",
+      "body": "# Equipment lending\n\nAsk how an item is identified, when a loan is late and whether fees apply. Reuse existing equipment and people. Relate each loan to one item and borrower with checkout, due and optional return dates. Show open overdue loans using the local business date. Derive fees only after agreeing on grace periods, currency and caps. Test against loan-checks. Disable new writes first if the trial fails and preserve loan history."
+    },
+    {
+      "kind": "evaluation",
+      "id": "loan-checks",
+      "title": "Lending acceptance cases",
+      "summary": "Compare outcomes with and without the equipment pattern.",
+      "body": "Use identical sample data and permissions for both runs. An open loan due yesterday appears once. A returned loan and a loan due today stay off the overdue list. Refuse a second open loan for the same item. Verify that a restricted reader cannot see the borrower. Record failures, owner corrections and elapsed time."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "core7way",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public" },
+  "preview_urls": false,
+  "secrets": {"required":["OWNER_TOKEN","READERS"]},
+  "d1_databases": [
+    { "binding": "DB", "database_name": "core7way", "database_id": "local" },
+  ],
+}

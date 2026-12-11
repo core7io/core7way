@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Core7 Way · Library</title>
+    <link rel="stylesheet" href="/way.css" />
+    <script type="module" src="/way.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong><b>7</b> Core7 Way</strong
+      ><span id="version">Private library</span
+      ><button hidden id="lock">Lock</button>
+    </header>
+    <main>
+      <form id="login">
+        <small>OWNER ACCESS</small>
+        <h1>Open your library</h1>
+        <p>Manage the guidance your agents use across projects.</p>
+        <label
+          >Owner token<input
+            type="password"
+            required
+            autocomplete="off"
+            id="token" /></label
+        ><button class="accent">Open library</button>
+      </form>
+      <section hidden id="workspace">
+        <div class="row">
+          <h1>Library</h1>
+          <button id="export">Export JSON</button
+          ><button id="edit">Edit library</button>
+        </div>
+        <div class="layout">
+          <aside>
+            <label>Profile<select id="profiles"></select></label
+            ><label
+              >Filter<input
+                type="search"
+                id="search"
+                placeholder="Search guidance"
+            /></label>
+            <div id="list"></div>
+          </aside>
+          <article>
+            <small id="kind"></small>
+            <h2 id="title"></h2>
+            <p id="summary"></p>
+            <pre id="body"></pre>
+          </article>
+        </div>
+      </section>
+      <section hidden id="editor">
+        <div class="row">
+          <h1>Edit library</h1>
+          <button id="cancel">Cancel</button
+          ><button class="accent" id="save">Publish revision</button>
+        </div>
+        <label>Start from a revision<select id="history"></select></label>
+        <p>
+          Publishing replaces the current library and keeps earlier revisions in
+          history.
+        </p>
+        <textarea
+          aria-label="Library JSON"
+          spellcheck="false"
+          id="json"
+        ></textarea>
+      </section>
+      <p role="alert" id="error"></p>
+    </main>
+  </body>
+</html>
