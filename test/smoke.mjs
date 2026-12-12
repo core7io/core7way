@@ -4,9 +4,11 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import sample from "../examples/library.json" with { type: "json" };
 import { readFileSync } from "node:fs";
 const base = "http://127.0.0.1:8798";
-const { OWNER_TOKEN: owner, READERS } = JSON.parse(
-  readFileSync("keys.private.json"),
-);
+const {
+  OWNER_TOKEN: owner,
+  READERS,
+  CONTRIBUTORS,
+} = JSON.parse(readFileSync("keys.private.json"));
 const reader = JSON.parse(READERS)["*"];
 const headers = (token) => ({
   Authorization: "Bearer " + token,
@@ -59,3 +61,18 @@ const item = await call("get", {
 assert.match(item.item.body, /borrower/);
 await c.close();
 console.log("Local D1, owner, reader, concurrency and MCP checks passed");
+
+const contributors = JSON.parse(CONTRIBUTORS ?? "{}");
+if (contributors.workshop && contributors.studio) {
+  const { checkFeedback } = await import("./feedback-smoke.mjs");
+  await checkFeedback({
+    base,
+    req,
+    headers,
+    owner,
+    reader,
+    contributors,
+    sample,
+    revision: view.revision,
+  });
+}

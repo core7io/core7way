@@ -7,7 +7,8 @@ is required.
 
 This early release serves one organization per deployment. One owner edits a
 versioned JSON library in the dashboard. Readers receive guidance for an
-assigned project. The service never runs Skill content.
+assigned project. The owner can also invite projects to send private observations
+and answer questions about shared guidance. The service never runs Skill content.
 
 ## Try it locally
 
@@ -15,14 +16,16 @@ Use Node 24.22+ or 26 and npm. In a clean checkout run
 
 ```sh
 npm ci
-npm run setup
+npm run setup -- --demo
 npx wrangler d1 execute core7way --local --file schema.sql
 npm run dev -- --port 8798
 ```
 
 Run `node test/smoke.mjs` in another terminal to publish the example to
 the **local test database** and exercise MCP with a real client. Use a disposable
-database. Each run appends a revision. Run `npm run check` for types and unit tests.
+database. Each run appends revisions. The demo adds two disposable contributor
+credentials for a cross-project test. Run `npm run check` for types, unit tests
+and isolated D1 cases.
 
 Open http://localhost:8798 and enter OWNER_TOKEN from the ignored
 `keys.private.json`. Choose **Edit library** to change the JSON. Publishing
@@ -37,7 +40,7 @@ Export downloads the current library. Older revisions stay in D1.
 2. Run `npx wrangler login`, then `npx wrangler d1 create core7way --no-update-config`.
    Copy `wrangler.jsonc` to `wrangler.local.jsonc`. Replace the placeholder
    database_id and set your Worker name and account_id in the copy.
-3. Set up the table and publish the Worker with secrets.
+3. Set up the tables and publish the Worker with secrets.
 
 ```sh
 npx wrangler d1 execute DB --remote -c wrangler.local.jsonc --file schema.sql
@@ -48,7 +51,7 @@ npx wrangler deploy -c wrangler.local.jsonc --secrets-file keys.private.json
    and paste [the example](examples/library.json) or your own library. The
    dashboard holds the token in memory until you lock it or reload.
 
-OWNER_TOKEN controls the whole library including history. READERS is a JSON
+OWNER_TOKEN controls the whole library including history and feedback. READERS is a JSON
 string containing a map from profile ID to a distinct random token. Setup
 generates one wildcard reader (`*`) for a single trusted operator. Before
 sharing access, replace that entry with project-specific entries. Use 32 random
@@ -59,10 +62,34 @@ Never store credentials in the library. The HTTPS endpoint is publicly
 reachable. The static dashboard shell is public and all data requests require
 authentication.
 
+### Upgrade an existing instance
+
+Back up the current library and private configuration. Add `CONTRIBUTORS`
+to `secrets.required` in your private Wrangler configuration. Add a
+`"CONTRIBUTORS": "{}"` entry to your production secrets file, preserving the
+existing owner and reader values. Run the two commands in step 3 in order.
+The schema adds tables and indexes alongside existing revisions. It can be
+applied more than once. Old reader credentials keep their two read-only tools.
+For rollback redeploy the previous Worker and restore clients to their
+previous reader credentials. Keep the added tables and revision history.
+
+### Enable project feedback
+
+By default `npm run setup` creates an empty contributor map. For each project
+you want to enable, generate a **new** random token using the same method as
+for readers. Set `CONTRIBUTORS` to a JSON string mapping exact profile IDs
+to those tokens. A contributor can read its project and submit observations
+only for that project. Wildcards and shared credentials cannot grant write
+access. Redeploy the secrets file, switch the selected clients to their new
+credentials and reconnect them. Keep the original readers for read-only use.
+To disable contributions, remove the corresponding grant and redeploy.
+Retire grants and withdraw outstanding questions before reusing a profile ID.
+
 ## Agent access
 
 Configure Streamable HTTP at `https://YOUR-WORKER/mcp` with an
-`Authorization: Bearer READER_TOKEN` header. For clients limited to stdio,
+`Authorization: Bearer READER_TOKEN` header, substituting a project contributor
+token for participating clients. For clients limited to stdio,
 run `node scripts/stdio.mjs /absolute/path/client.private.json` with a
 private file containing just `{"url":"https://YOUR-WORKER/mcp","token":"READER_TOKEN"}`.
 The bridge sends requests to the Worker and keeps no offline cache.
@@ -77,6 +104,80 @@ The bridge sends requests to the Worker and keeps no offline cache.
   Owner endpoints are GET and PUT `/admin/library` with a `{revision,library}`
   envelope and GET `/admin/history`. Use `?revision=N` to read prior versions.
 
+## Learn from other projects
+
+1. **Report an exception.** A contributor can call MCP `feedback` or POST
+   `/api/feedback` after a correction, conflict or reusable discovery. Include
+   the revision actually used and a concrete observed result. Omit `item` for
+   a general gap. The token identifies the project. For example, send
+
+   ```json
+   {
+     "revision": 1,
+     "item": "equipment-loans",
+     "kind": "gap",
+     "lesson": "Specify which date determines a late return.",
+     "evidence": "Two operators got different results for a midnight return."
+   }
+   ```
+
+   Use one short sentence each for `lesson` and `evidence` (8–400 characters).
+   Share an abstract observation only. Keep task text, names, secrets, customer
+   data, links, paths, code and logs local. The service rejects common paste
+   mistakes but cannot sanitize a report for you. It records no usage history.
+   An identical retry at the same revision returns the original receipt ID.
+   If publication races a submission, retry the same payload. Reports preserve
+   the revision seen and the one current on receipt. A referenced item must
+   be visible to the project at both revisions.
+
+2. **Review privately.** Open **Feedback** in the owner dashboard. Treat
+   everything a contributor sends as untrusted text. Reports stay out of the
+   library, its exports and other projects. Close a local or duplicate issue,
+   or write a general improvement using **Edit guidance**. Publishing uses
+   the existing owner review and revision check. **Link revision** records
+   the published change separately. Choose a later revision where an item
+   was added or changed, or leave the item blank for a change to the project's
+   notes, visible items or defaults. A no-op or reversion to the original text
+   cannot count. Reopen a decision before follow-ups, or withdraw unanswered
+   requests first. **Remove text** clears the observation and evidence from
+   the live inbox, retaining the receipt and counts. Provider backups may
+   retain earlier data. Rotate an exposed secret immediately.
+
+3. **Ask for evidence.** Use **Ask a project** for a new question or **Ask
+   another project** on an addressed report to check the exact edited item
+   elsewhere. Write a new, non-sensitive question. A contributor sees up to
+   two matching `questions` with the full item in `context` defaults or `get`.
+   Each has an opaque `id`, `item`, `prompt` and `expires` in Unix seconds.
+   Project names and the original observation stay private. Questions last
+   14 days and appear only while the project receives the same item content.
+   No polling or scheduled job is needed.
+
+4. **Measure outcomes.** Answer only after trying the guidance. Use the same
+   feedback operation with `question` set to the question ID, the requested
+   `item`, and kind `worked`, `friction` or `inconclusive`. A question accepts
+   one answer. Friction returns to the inbox alongside `gap`, `conflict`
+   and `suggestion`. Positive and inconclusive replies are filed separately.
+   The dashboard shows all-time inflow and backlog by project, answers out
+   of requests, and explicit reports of success out of definite answers to
+   linked cross-project follow-ups. A project can confirm a given item at a
+   published revision once, even if several observations led to that change.
+   Unanswered and inconclusive checks are shown separately.
+   Reading an item does not show whether it helped.
+
+Each project may have ten outstanding questions and twenty open unsolicited
+reports. The service accepts up to twenty unsolicited reports per rolling
+24 hours per project. Requested answers are exempt. Keep observations local
+when unavailable or limited. Do not automatically upload old notes.
+
+The owner API serves GET `/admin/feedback/count` and GET `/admin/feedback`
+with `view=open|addressed|closed|noted|questions` and a zero-based `offset`
+(20 entries per page). PUT `/admin/feedback` takes the report `id`, its
+current `version` and `action` of `close`, `reopen`, `redact` or `address`.
+For `address` supply the published `revision` and optional `item`. PUT
+`/admin/questions` takes `project`, `item`, current `revision`, `prompt`
+(8–300 characters) and optional `source` report ID. PUT
+`/admin/questions/withdraw` takes the question `id`.
+
 ## Library contract
 
 A profile inherits one parent. From root to leaf, each profile adds
@@ -88,8 +189,11 @@ supporting material as separate entries. The library is limited to 500 items,
 body text. Each revision stores a complete snapshot.
 
 This release has no automatic code execution, two-way sync or native OS Plugin.
-For a governed host, use a read-only adapter, retain the reviewed revision and
-apply the host's own access, review and activation rules. Treat retrieved text
-as advisory material.
+For a governed host, retain the reviewed revision and apply the host's own
+access, review and activation rules. Treat retrieved text as advisory material.
+Keep feedback submission a separately authorized action. A building or training
+agent can propose improvements using evidence its host permits it to share.
+The host decides what can leave its boundary. Keep owner credentials out of
+project agents.
 
 Apache-2.0. See [LICENSE](LICENSE).

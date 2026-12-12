@@ -148,3 +148,111 @@ textarea {
     flex-wrap: wrap;
   }
 }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.metrics article {
+  padding: 18px 20px;
+}
+.metrics h2 {
+  font-size: 1.65rem;
+  letter-spacing: -0.035em;
+  margin: 4px 0;
+}
+details {
+  margin: 18px 0 26px;
+  overflow: auto;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 550;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+th,
+td {
+  padding: 7px;
+  border-bottom: 1px solid #dde0e6;
+  text-align: right;
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+.inbox {
+  align-items: end;
+}
+.inbox select {
+  margin-bottom: 0;
+}
+.inbox label {
+  margin-right: auto;
+}
+.inbox span {
+  align-self: center;
+}
+#reports {
+  display: grid;
+  gap: 14px;
+}
+#reports article {
+  overflow-wrap: anywhere;
+  padding: 20px 24px;
+}
+#reports h3 {
+  font-size: 17px;
+  margin: 4px 0 12px;
+}
+#reports .row {
+  margin: 16px 0 0;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+dialog {
+  width: min(92vw, 480px);
+  border: 0;
+  color: inherit;
+  border-radius: 18px;
+  padding: 0;
+}
+dialog form {
+  margin: 0;
+  max-width: none;
+  border: 0;
+}
+dialog::backdrop {
+  background: #1b253c75;
+}
+dialog .row {
+  justify-content: end;
+  margin-bottom: 0;
+}
+dialog [role="alert"] {
+  color: #a12636;
+}
+@media (max-width: 720px) {
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+  .metrics article {
+    padding: 14px 18px;
+  }
+  .metrics h2 {
+    font-size: 1.3rem;
+  }
+  .inbox label {
+    width: 100%;
+  }
+  #reports article {
+    padding: 16px;
+  }
+}

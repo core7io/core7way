@@ -11,10 +11,10 @@ jobs:
         with:
           node-version: 26
       - run: npm ci
+      - run: npm run setup -- --demo
       - run: npm run check
       - run: npx wrangler types --check
       - run: |
-          npm run setup
           npx wrangler d1 execute core7way --local --file schema.sql
           npx wrangler dev --local --port 8798 &
           trap 'kill $!' EXIT

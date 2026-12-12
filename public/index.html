@@ -14,6 +14,7 @@
       ><button hidden id="lock">Lock</button>
     </header>
     <main>
+      <p role="alert" id="error"></p>
       <form id="login">
         <small>OWNER ACCESS</small>
         <h1>Open your library</h1>
@@ -29,6 +30,7 @@
       <section hidden id="workspace">
         <div class="row">
           <h1>Library</h1>
+          <button id="feedback-open">Feedback</button>
           <button id="export">Export JSON</button
           ><button id="edit">Edit library</button>
         </div>
@@ -51,6 +53,125 @@
           </article>
         </div>
       </section>
+      <section hidden id="feedback">
+        <div class="row">
+          <h1>Feedback</h1>
+          <button id="library-open">Library</button>
+          <button id="refresh">Refresh</button>
+          <button id="ask" class="accent">Ask a project</button>
+        </div>
+        <p>
+          Private to the library owner. Review observations before using them.
+          Only published guidance and questions you write reach projects.
+        </p>
+        <div class="metrics">
+          <article>
+            <small>NEEDS REVIEW</small>
+            <h2 id="backlog"></h2>
+            <span id="progress"></span>
+          </article>
+          <article>
+            <small>QUESTIONS ANSWERED</small>
+            <h2 id="answers"></h2>
+            <span id="waiting"></span>
+          </article>
+          <article>
+            <small>HELPED ANOTHER PROJECT</small>
+            <h2 id="worked"></h2>
+            <span id="outcomes"></span>
+          </article>
+        </div>
+        <details>
+          <summary>Project activity and how to read the counts</summary>
+          <p>
+            All time. Questions expire after 14 days. Unavailable means access
+            or guidance changed. Withdrawn requests are excluded. Silence tells
+            us nothing about use.
+          </p>
+          <p>
+            Each project can confirm a published item change once, even if
+            several reports prompted it. Only linked replies from a different
+            project count here. The fraction uses definite answers, with
+            inconclusive and unanswered checks shown separately.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th>Reports</th>
+                <th>Replies</th>
+                <th>Open</th>
+                <th>Addressed</th>
+              </tr>
+            </thead>
+            <tbody id="inflow"></tbody>
+          </table>
+        </details>
+        <div class="row inbox">
+          <label
+            >Show
+            <select id="view">
+              <option value="open">Needs review</option>
+              <option value="addressed">Addressed</option>
+              <option value="questions">Questions</option>
+              <option value="noted">Worked or inconclusive</option>
+              <option value="closed">Closed</option>
+            </select>
+          </label>
+          <span role="status" id="notice"></span>
+          <button id="previous">Previous</button>
+          <button id="next">Next</button>
+        </div>
+        <div id="reports"></div>
+      </section>
+      <dialog id="compose">
+        <form id="question">
+          <small>14-DAY REQUEST</small>
+          <h2 id="ask-title">Ask a project</h2>
+          <p>
+            Ask about a real outcome. Only the question and its item are shared.
+            Leave out names, private examples and source reports.
+          </p>
+          <label>Project<select id="recipient" required></select></label>
+          <label>Guidance<select id="target" required></select></label>
+          <label
+            >Question<input
+              id="prompt"
+              required
+              minlength="8"
+              maxlength="300"
+              placeholder="Did the revised check catch a missed case?"
+          /></label>
+          <p role="alert"></p>
+          <div class="row">
+            <button type="button" id="cancel-question">Cancel</button>
+            <button class="accent">Send question</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="link">
+        <form id="address">
+          <small>REVIEW DECISION</small>
+          <h2>Link a published change</h2>
+          <p>
+            Choose the revision that first addressed this report. Link a changed
+            item to ask a second project to test it.
+          </p>
+          <label>Revision<input type="number" id="published" required /></label>
+          <label
+            >Guidance item ID<input
+              id="fix"
+              list="guidance"
+              placeholder="Leave blank for a profile change"
+          /></label>
+          <datalist id="guidance"></datalist>
+          <p role="alert"></p>
+          <div class="row">
+            <button type="button" id="cancel-address">Cancel</button>
+            <button class="accent">Link change</button>
+          </div>
+        </form>
+      </dialog>
       <section hidden id="editor">
         <div class="row">
           <h1>Edit library</h1>
@@ -68,7 +189,6 @@
           id="json"
         ></textarea>
       </section>
-      <p role="alert" id="error"></p>
     </main>
   </body>
 </html>
