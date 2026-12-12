@@ -1,14 +1,28 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
-import { schema, resolve, brief, id, type Library } from "./library.ts";
+import { schema, resolve, brief, id } from "./library.ts";
+import { access, matches } from "./access.ts";
+import { read } from "./revisions.ts";
+import { questionsFor, submission, submit } from "./feedback.ts";
+import {
+  ask,
+  decide,
+  decision,
+  requestQuestion,
+  withdraw,
+  withdrawQuestion,
+} from "./review.ts";
+import { filters, report } from "./report.ts";
 
-type Bindings = Env;
-type Row = { revision: number; library: string };
-type Snapshot = { revision: number; library: Library };
-const app = new Hono<{ Bindings: Bindings; Variables: { scope: string } }>();
+type App = {
+  Bindings: Env;
+  Variables: { scope: string; contributor: boolean };
+};
+const app = new Hono<App>();
+app.use("/api/feedback", bodyLimit({ maxSize: 8192 }));
 app.use("*", bodyLimit({ maxSize: 1500000 }));
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
@@ -17,39 +31,23 @@ app.use("*", async (c, next) => {
     c.req.header("Origin") !== new URL(c.req.url).origin
   )
     return c.text("Invalid origin", 403);
-  const admin = c.req.path.startsWith("/admin/");
-  const readers: Record<string, string> = admin
-    ? {}
-    : JSON.parse(c.env.READERS || "{}");
-  const verifyToken = (token: string) => {
-    if (token.length < 32) return false;
-    const enc = new TextEncoder();
-    const match = (v: string) =>
-      !!v &&
-      v.length === token.length &&
-      crypto.subtle.timingSafeEqual(enc.encode(v), enc.encode(token));
-    if (admin) return match(c.env.OWNER_TOKEN);
-    const scope = Object.keys(readers).find((k) => match(readers[k]));
-    if (!scope) return false;
-    c.set("scope", scope);
-    return true;
-  };
   const token = c.req
     .header("Authorization")
-    ?.match(/^Bearer ([a-zA-Z0-9_-]+)$/)?.[1];
-  if (!token || !verifyToken(token)) return c.text("Unauthorized", 401);
+    ?.match(/^Bearer ([a-zA-Z0-9_-]{32,})$/)?.[1];
+  if (!token) return c.text("Unauthorized", 401);
+  if (c.req.path.startsWith("/admin/")) {
+    if (!matches(c.env.OWNER_TOKEN, token)) return c.text("Unauthorized", 401);
+  } else {
+    const { readers, contributors } = access(c.env);
+    const reader = readers.find(([, value]) => matches(value, token));
+    const grant =
+      reader ?? contributors.find(([, value]) => matches(value, token));
+    if (!grant) return c.text("Unauthorized", 401);
+    c.set("scope", grant[0]);
+    c.set("contributor", !reader);
+  }
   await next();
 });
-async function read(db: D1Database, revision?: number): Promise<Snapshot> {
-  const row = await (
-    revision
-      ? db.prepare("SELECT * FROM revisions WHERE revision=?").bind(revision)
-      : db.prepare("SELECT * FROM revisions ORDER BY revision DESC LIMIT 1")
-  ).first<Row>();
-  return row
-    ? { revision: row.revision, library: JSON.parse(row.library) }
-    : { revision: 0, library: { format: 1, profiles: [], items: [] } };
-}
 app.get("/admin/library", async (c) => {
   const rev = c.req.query("revision");
   if (rev && !/^[1-9]\d*$/.test(rev)) return c.text("Invalid revision", 400);
@@ -83,6 +81,60 @@ app.put("/admin/library", async (c) => {
     ? c.json({ revision: revision + 1 })
     : c.text("Library changed. Reload before publishing.", 409);
 });
+const enabled = (env: Env) =>
+  access(env).contributors.map(([project]) => project);
+app.get("/admin/feedback/count", async (c) => {
+  const count = await c.env.DB.prepare(
+    "SELECT count(*) AS total FROM feedback WHERE status='open'",
+  ).first<number>("total");
+  return c.json({ count });
+});
+app.get("/admin/feedback", async (c) => {
+  const options = filters.safeParse(c.req.query());
+  if (!options.success) return c.text("Invalid filters", 400);
+  return c.json(await report(c.env.DB, enabled(c.env), options.data));
+});
+app.put("/admin/feedback", async (c) => {
+  const input = decision.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.text("Invalid decision", 400);
+  const result = await decide(c.env.DB, input.data);
+  return "error" in result
+    ? c.text(result.error, result.status)
+    : c.json(result);
+});
+app.put("/admin/questions", async (c) => {
+  const input = requestQuestion.safeParse(await c.req.json().catch(() => null));
+  if (!input.success)
+    return c.text(
+      "Check the item, project and question. Use one sentence without private details or links.",
+      400,
+    );
+  const result = await ask(c.env.DB, enabled(c.env), input.data);
+  return "error" in result
+    ? c.text(result.error, result.status)
+    : c.json(result);
+});
+app.put("/admin/questions/withdraw", async (c) => {
+  const input = withdrawQuestion.safeParse(
+    await c.req.json().catch(() => null),
+  );
+  if (!input.success) return c.text("Invalid question", 400);
+  const result = await withdraw(c.env.DB, input.data.id);
+  return "error" in result
+    ? c.text(result.error, result.status)
+    : c.json(result);
+});
+app.post("/api/feedback", async (c) => {
+  if (!c.get("contributor")) return c.text("Contributor access required", 403);
+  const input = submission.safeParse(await c.req.json().catch(() => null));
+  if (!input.success)
+    return c.text(
+      "Invalid feedback. Use short, non-sensitive text and include the item and outcome for answers.",
+      400,
+    );
+  const result = await submit(c.env.DB, c.get("scope"), input.data);
+  return c.json(result, "error" in result ? result.status : 200);
+});
 const project = z.string().min(1).max(200);
 const context = z.strictObject({
   project,
@@ -93,22 +145,37 @@ const get = z.strictObject({
   id,
   revision: z.number().int().positive(),
 });
-function query(
-  snapshot: Snapshot,
-  scope: string,
+async function query(
+  c: Context<App>,
   input: z.infer<typeof context> | z.infer<typeof get>,
 ) {
-  const { library, revision } = snapshot;
+  const { library, revision } = await read(c.env.DB);
+  const scope = c.get("scope");
   const view = resolve(library, input.project);
   if (!view || (scope !== "*" && scope !== view.project))
-    return { error: "Unknown project" };
-  if ("id" in input) {
-    if (input.revision !== revision)
-      return { error: "Revision changed. Refresh context." };
-    const item = view.items.find((i) => i.id === input.id);
-    return item ? { revision, item } : { error: "Unknown item" };
-  }
-  return { revision, ...brief(view, input.task) };
+    return { error: "Unknown project", status: 404 as const };
+  if ("id" in input && input.revision !== revision)
+    return {
+      error: "Revision changed. Refresh context.",
+      status: 409 as const,
+    };
+  const item = "id" in input && view.items.find((i) => i.id === input.id);
+  if ("id" in input && !item)
+    return { error: "Unknown item", status: 404 as const };
+  const result = item
+    ? { revision, item }
+    : { revision, ...brief(view, "task" in input ? input.task : "") };
+  if (!c.get("contributor")) return result;
+  const questions = await questionsFor(
+    c.env.DB,
+    view.project,
+    revision,
+    result.item ? [result.item] : result.defaults,
+  ).catch(() => {
+    console.warn("Feedback questions unavailable");
+    return [];
+  });
+  return questions.length ? { ...result, questions } : result;
 }
 app.post("/api/:operation", async (c) => {
   const op = c.req.param("operation");
@@ -117,25 +184,21 @@ app.post("/api/:operation", async (c) => {
     await c.req.json().catch(() => null),
   );
   if (!parsed.success) return c.text("Invalid request", 400);
-  const result = query(await read(c.env.DB), c.get("scope"), parsed.data);
-  return c.json(
-    result,
-    "error" in result
-      ? result.error?.startsWith("Revision")
-        ? 409
-        : 404
-      : 200,
-  );
+  const result = await query(c, parsed.data);
+  return "error" in result
+    ? c.json({ error: result.error }, result.status)
+    : c.json(result);
 });
-app.post("/mcp", async (c) => {
-  const server = new McpServer({ name: "core7way", version: "0.1.0" });
-  const run = async (input: z.infer<typeof context> | z.infer<typeof get>) => {
-    const result = query(await read(c.env.DB), c.get("scope"), input);
-    return {
-      isError: "error" in result,
-      content: [{ type: "text" as const, text: JSON.stringify(result) }],
-    };
+function toolResult(result: object) {
+  return {
+    isError: "error" in result,
+    content: [{ type: "text" as const, text: JSON.stringify(result) }],
   };
+}
+app.post("/mcp", async (c) => {
+  const server = new McpServer({ name: "core7way", version: "0.2.0" });
+  const run = async (input: z.infer<typeof context> | z.infer<typeof get>) =>
+    toolResult(await query(c, input));
   server.registerTool(
     "context",
     {
@@ -156,6 +219,23 @@ app.post("/mcp", async (c) => {
     },
     run,
   );
+  if (c.get("contributor")) {
+    server.registerTool(
+      "feedback",
+      {
+        description:
+          "Send a private, evidence-backed observation to the library owner from this project. Omit project, task details, names, code, secrets and logs. Answer a question only after trying its guidance. Never publishes guidance.",
+        inputSchema: submission,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+        },
+      },
+      async (input) =>
+        toolResult(await submit(c.env.DB, c.get("scope"), input)),
+    );
+  }
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

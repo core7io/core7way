@@ -4,6 +4,11 @@ const token = () => randomBytes(32).toString("hex");
 const keys = {
   OWNER_TOKEN: token(),
   READERS: JSON.stringify({ "*": token() }),
+  CONTRIBUTORS: JSON.stringify(
+    process.argv.includes("--demo")
+      ? { workshop: token(), studio: token() }
+      : {},
+  ),
 };
 writeFileSync("keys.private.json", JSON.stringify(keys, null, 2), {
   flag: "wx",
