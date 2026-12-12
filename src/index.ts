@@ -25,7 +25,11 @@ const app = new Hono<App>();
 app.use("/api/feedback", bodyLimit({ maxSize: 8192 }));
 app.use("*", bodyLimit({ maxSize: 1500000 }));
 app.use("*", async (c, next) => {
+  // MCP returns its own Response, so apply the policy after the handler runs.
+  await next();
   c.header("Cache-Control", "private, no-store");
+});
+app.use("*", async (c, next) => {
   if (
     c.req.header("Origin") &&
     c.req.header("Origin") !== new URL(c.req.url).origin

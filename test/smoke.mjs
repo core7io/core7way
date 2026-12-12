@@ -42,6 +42,17 @@ assert.equal(
   ).status,
   409,
 );
+const list = await fetch(base + "/mcp", {
+  method: "POST",
+  headers: {
+    ...headers(reader),
+    Accept: "application/json, text/event-stream",
+  },
+  body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 1 }),
+});
+assert.equal(list.status, 200);
+assert.equal(list.headers.get("Cache-Control"), "private, no-store");
+await list.body?.cancel();
 const c = new Client({ name: "test", version: "1" });
 await c.connect(
   new StreamableHTTPClientTransport(new URL("/mcp", base), {

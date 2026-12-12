@@ -92,7 +92,10 @@ Configure Streamable HTTP at `https://YOUR-WORKER/mcp` with an
 token for participating clients. For clients limited to stdio,
 run `node scripts/stdio.mjs /absolute/path/client.private.json` with a
 private file containing just `{"url":"https://YOUR-WORKER/mcp","token":"READER_TOKEN"}`.
-The bridge sends requests to the Worker and keeps no offline cache.
+The bridge reads the file for each request and keeps no offline cache. To move
+the endpoint or rotate a token, replace the file atomically with a private copy
+containing both new values. Reconnect after changing roles so the client can
+refresh its tool list. Older bridges need a restart to pick up any change.
 
 - Call `context` with `{"project":"example/workshop","task":"equipment lending"}`.
   The project can also be an ID or a GitHub HTTPS or SSH remote. Send a short
