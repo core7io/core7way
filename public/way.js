@@ -1,20 +1,36 @@
+import { picker } from "./picker.js";
+import { setupEditor, download } from "./editor.js";
 import { setupFeedback } from "./feedback.js";
 
 const el = (id) => document.getElementById(id);
 let key = "",
   snapshot,
-  editingReport;
-async function request(path = "library", data) {
+  selected;
+async function request(path = "library", data, method = data ? "PUT" : "GET") {
   el("error").textContent = "";
   const r = await fetch("/admin/" + path, {
-    method: data ? "PUT" : "GET",
+    method,
     headers: {
       Authorization: "Bearer " + key,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(data),
   });
-  if (!r.ok) throw Error(await r.text());
+  if (!r.ok) {
+    const body = await r.text();
+    let message = body;
+    try {
+      const { error } = JSON.parse(body);
+      message = Array.isArray(error)
+        ? error
+            .map((issue) =>
+              [issue.path.join("."), issue.message].filter(Boolean).join(" · "),
+            )
+            .join("\n")
+        : error || body;
+    } catch {}
+    throw Object.assign(Error(message), { status: r.status });
+  }
   return r.json();
 }
 function action(fn) {
@@ -76,7 +92,7 @@ function itemsFor(project) {
     for (const id of [...p.include, ...p.always]) active.add(id);
     for (const id of p.exclude) active.delete(id);
   }
-  return items.filter((i) => !chain.length || active.has(i.id));
+  return items.filter((i) => !project || active.has(i.id));
 }
 function render() {
   const { items } = snapshot.library;
@@ -86,7 +102,13 @@ function render() {
     JSON.stringify(i).toLowerCase().includes(el("search").value.toLowerCase()),
   );
   function select(item, btn) {
-    for (const b of list.children) b.classList.toggle("selected", b === btn);
+    for (const b of list.children) {
+      b.classList.toggle("selected", b === btn);
+      if (b === btn) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    }
+    selected = item;
+    el("edit-item").hidden = !item;
     el("kind").textContent = item?.kind.toUpperCase() ?? "PROFILE";
     el("title").textContent =
       item?.title ??
@@ -98,6 +120,7 @@ function render() {
         : "Choose Edit library to add profiles and items.");
     el("body").textContent = item?.body ?? "";
   }
+  if (!rows.length) list.textContent = "No matching items.";
   for (const item of rows) {
     const btn = document.createElement("button");
     btn.textContent = item.title;
@@ -109,60 +132,35 @@ function render() {
 el("login").onsubmit = action(async () => {
   key = el("token").value.trim();
   el("token").value = "";
-  await open();
+  const login = el("login").querySelector("button");
+  login.disabled = true;
+  login.textContent = "Opening…";
+  try {
+    await open();
+  } finally {
+    login.disabled = false;
+    login.textContent = "Open library";
+  }
 });
 el("lock").onclick = () => location.reload();
-el("profiles").onchange = el("search").oninput = render;
-async function edit(report) {
-  editingReport = report;
-  const versions = await request("history");
-  el("history").replaceChildren(
-    ...versions.map(
-      (v) => new Option(v.revision + " · " + v.created + " UTC", v.revision),
-    ),
-  );
-  el("json").value = JSON.stringify(snapshot.library, null, 2);
-  show("editor");
-  if (report?.item) {
-    const editor = el("json");
-    const marker = '"id": ' + JSON.stringify(report.item);
-    const start = editor.value.indexOf(
-      marker,
-      editor.value.indexOf('"items":'),
-    );
-    if (start >= 0) {
-      editor.focus();
-      editor.setSelectionRange(start, start + marker.length);
-    }
-  }
+el("profiles").onchange = render;
+picker(el("search"), el("list"), render);
+const startEdit = setupEditor({
+  request,
+  action,
+  show,
+  done: async (report) => {
+    await open();
+    if (report) await inbox.afterPublish(report);
+  },
+  cancel: (report) => show(report ? "feedback" : "workspace"),
+});
+function edit(report, id) {
+  startEdit(snapshot, report, el("profiles").value, id);
 }
 const inbox = setupFeedback({ request, action, show, load, edit, itemsFor });
 el("library-open").onclick = action(open);
 el("edit").onclick = action(() => edit());
-el("history").onchange = action(async () => {
-  el("json").value = JSON.stringify(
-    (await request("library?revision=" + el("history").value)).library,
-    null,
-    2,
-  );
-});
-el("cancel").onclick = () => show(editingReport ? "feedback" : "workspace");
-el("save").onclick = action(async () => {
-  await request("library", {
-    revision: snapshot.revision,
-    library: JSON.parse(el("json").value),
-  });
-  if (editingReport) await inbox.afterPublish(editingReport);
-  else await open();
-});
-el("export").onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(snapshot.library, null, 2)], {
-      type: "application/json",
-    }),
-  );
-  a.download = "library-" + snapshot.revision + ".private.json";
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
+el("edit-item").onclick = action(() => edit(undefined, selected.id));
+el("export").onclick = () =>
+  download(snapshot.library, "library-" + snapshot.revision);

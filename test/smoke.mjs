@@ -28,9 +28,32 @@ assert.ok(
   "Use an empty local database",
 );
 const body = { revision, library: sample };
+const tryDraft = (token, patch = {}) =>
+  req(
+    "/admin/preview",
+    token,
+    { ...body, project: "workshop", task: "equipment", ...patch },
+    "POST",
+  );
+assert.equal((await tryDraft(reader)).status, 401);
+if (JSON.parse(CONTRIBUTORS ?? "{}").studio)
+  assert.equal((await tryDraft(JSON.parse(CONTRIBUTORS).studio)).status, 401);
+assert.equal(
+  (await tryDraft(owner, { library: { ...sample, items: [] } })).status,
+  400,
+);
+const simulated = await tryDraft(owner);
+assert.equal(simulated.status, 200);
+assert.equal(simulated.headers.get("Cache-Control"), "private, no-store");
+const forecast = await simulated.json();
+assert.equal(forecast.revision, revision);
+assert.ok(forecast.after.matches[0].reason);
+assert.ok(!("questions" in forecast));
+assert.equal((await (await req(path, owner)).json()).revision, revision);
 assert.equal((await req(path, reader, body)).status, 401);
 assert.equal((await req(path, owner, body)).status, 200);
 assert.equal((await req(path, owner, body)).status, 409);
+assert.equal((await tryDraft(owner)).status, 409);
 assert.equal(
   (
     await req(
@@ -64,6 +87,30 @@ const call = async (name, args) =>
   JSON.parse((await c.callTool({ name, arguments: args })).content[0].text);
 const view = await call("context", { project: "workshop", task: "equipment" });
 assert.equal(view.revision, revision + 1);
+assert.deepEqual(Object.keys(view).sort(), [
+  "defaults",
+  "matches",
+  "notes",
+  "project",
+  "revision",
+]);
+assert.deepEqual(
+  view.matches.map((i) => i.id),
+  forecast.after.matches.map((i) => i.id),
+);
+assert.deepEqual(Object.keys(view.matches[0]).sort(), [
+  "id",
+  "kind",
+  "summary",
+  "title",
+]);
+const http = await req(
+  "/api/context",
+  reader,
+  { project: "workshop", task: "equipment" },
+  "POST",
+);
+assert.deepEqual(await http.json(), view);
 const item = await call("get", {
   project: view.project,
   revision: view.revision,

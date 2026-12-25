@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { getPlatformProxy } from "wrangler";
 import { access } from "../src/access.ts";
 import { questionsFor, submission, submit } from "../src/feedback.ts";
-import { schema } from "../src/library.ts";
+import { brief, resolve, schema } from "../src/library.ts";
 import { ask, decide, withdraw } from "../src/review.ts";
 import { report } from "../src/report.ts";
 import sample from "../examples/library.json" with { type: "json" };
@@ -443,4 +443,40 @@ test("a withdrawn request frees a slot and cannot be answered", async (t) => {
   assert.equal(result.questions.active, 10);
   assert.equal(result.questions.sent, 10);
   assert.equal(result.entries.find((q) => q.id === id).prompt, "");
+});
+
+test("demoting a default changes the profile and moves a question to the full read", async (t) => {
+  const { db, library, publish } = await fixture(t);
+  library.profiles[0].always = [item];
+  await publish();
+  const { id } = await submit(db, "workshop", { ...note, revision: 2 });
+  const q = await ask(db, projects, {
+    ...request,
+    project: "workshop",
+    revision: 2,
+  });
+  const delivered = async (revision) => {
+    const view = resolve(library, "workshop");
+    const { defaults } = brief(view, "equipment");
+    return questionsFor(db, "workshop", revision, defaults);
+  };
+  assert.equal((await delivered(2))[0].id, q.id);
+  library.profiles[1].onDemand = [item];
+  await publish();
+  assert.deepEqual(await delivered(3), []);
+  assert.ok(
+    (await decide(db, { id, version: 1, action: "address", revision: 3 })).ok,
+  );
+  const full = resolve(library, "workshop").items.filter((i) => i.id === item);
+  assert.equal((await questionsFor(db, "workshop", 3, full))[0].id, q.id);
+  assert.ok(
+    (
+      await submit(db, "workshop", {
+        ...note,
+        revision: 3,
+        question: q.id,
+        kind: "worked",
+      })
+    ).id,
+  );
 });

@@ -1,6 +1,6 @@
 {
   "name": "core7way",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit && node --test test/*.test.mjs",
     "types": "wrangler types",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "check:ui": "node test/owner-ui.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1"

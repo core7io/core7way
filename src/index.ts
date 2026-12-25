@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { schema, resolve, brief, id } from "./library.ts";
+import { preview } from "./preview.ts";
 import { access, matches } from "./access.ts";
 import { read } from "./revisions.ts";
 import { questionsFor, submission, submit } from "./feedback.ts";
@@ -69,10 +70,40 @@ app.get("/admin/history", async (c) =>
     ).results,
   ),
 );
+const publication = z.strictObject({
+  revision: z.number().int().nonnegative(),
+  library: schema,
+});
+const previewRequest = publication.extend({
+  normalize: z.boolean().optional(),
+  project: id.optional(),
+  task: z.string().max(2000).default(""),
+});
+app.post("/admin/preview", async (c) => {
+  const input = previewRequest.safeParse(await c.req.json().catch(() => null));
+  if (!input.success)
+    return c.json({ error: input.error.issues.slice(0, 5) }, 400);
+  const { revision, library, project, task } = input.data;
+  const latest = await read(c.env.DB);
+  if (latest.revision !== revision)
+    return c.json(
+      {
+        error: "Library changed. Compare your draft with the current revision.",
+        revision: latest.revision,
+      },
+      409,
+    );
+  const result = preview(latest.library, library, project, task);
+  if (project && !result.before && !result.after)
+    return c.json({ error: "Choose a current or draft profile." }, 400);
+  return c.json({
+    revision,
+    ...result,
+    ...(input.data.normalize ? { library } : {}),
+  });
+});
 app.put("/admin/library", async (c) => {
-  const input = z
-    .strictObject({ revision: z.number().int().nonnegative(), library: schema })
-    .safeParse(await c.req.json().catch(() => null));
+  const input = publication.safeParse(await c.req.json().catch(() => null));
   if (!input.success)
     return c.json({ error: input.error.issues.slice(0, 5) }, 400);
   const { revision, library } = input.data;
@@ -200,14 +231,14 @@ function toolResult(result: object) {
   };
 }
 app.post("/mcp", async (c) => {
-  const server = new McpServer({ name: "core7way", version: "0.2.0" });
+  const server = new McpServer({ name: "core7way", version: "0.3.0" });
   const run = async (input: z.infer<typeof context> | z.infer<typeof get>) =>
     toolResult(await query(c, input));
   server.registerTool(
     "context",
     {
       description:
-        "Find relevant project guidance by ID or GitHub remote and a short task description. Returns a revision for get.",
+        "Find project guidance by ID or GitHub remote. A short task yields up to three metadata matches. Omit the task to browse. Use the revision for get.",
       inputSchema: context.shape,
       annotations: { readOnlyHint: true },
     },
