@@ -20,3 +20,5 @@ jobs:
           trap 'kill $!' EXIT
           curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:8798/ >/dev/null
           node test/smoke.mjs
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          npm run check:ui

@@ -25,7 +25,7 @@
       "kind": "pattern",
       "id": "equipment-loans",
       "title": "Equipment lending",
-      "summary": "Track borrowers, due dates and returns. Pair with loan-checks.",
+      "summary": "Track borrowed equipment, borrowers, due dates, returns and late fees. Pair with loan-checks.",
       "body": "# Equipment lending\n\nAsk how an item is identified, when a loan is late and whether fees apply. Reuse existing equipment and people. Relate each loan to one item and borrower with checkout, due and optional return dates. Show open overdue loans using the local business date. Derive fees only after agreeing on grace periods, currency and caps. Test against loan-checks. Disable new writes first if the trial fails and preserve loan history."
     },
     {

@@ -11,3 +11,8 @@ Refresh context if the revision changes. Work from this repository when offline.
 Run `npm run check` and `npx wrangler types --check`. For Worker, D1 or MCP
 changes, also follow the local demo and smoke test in [README.md](README.md)
 using a disposable local database. The smoke test writes data.
+
+For a working example, follow project inheritance in `src/library.ts` through
+`src/preview.ts` and `test/preview.test.mjs`. Run `node --test test/library.test.mjs
+test/preview.test.mjs` for that path. After dashboard changes, use the disposable
+demo and run `npm run check:ui` as described in the README.

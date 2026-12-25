@@ -6,7 +6,7 @@ from an MCP client or use the HTTP API. No Core7 installation or model subscript
 is required.
 
 This early release serves one organization per deployment. One owner edits a
-versioned JSON library in the dashboard. Readers receive guidance for an
+versioned library of items and project profiles in the dashboard. Readers receive guidance for an
 assigned project. The owner can also invite projects to send private observations
 and answer questions about shared guidance. The service never runs Skill content.
 
@@ -28,10 +28,57 @@ credentials for a cross-project test. Run `npm run check` for types, unit tests
 and isolated D1 cases.
 
 Open http://localhost:8798 and enter OWNER_TOKEN from the ignored
-`keys.private.json`. Choose **Edit library** to change the JSON. Publishing
-requires the revision you opened. Reopen before editing if another owner has
-published. To roll back, select an older revision and publish it as a new one.
-Export downloads the current library. Older revisions stay in D1.
+`keys.private.json`. Try **Edit library** and **Import / export** to paste the
+[example](examples/library.json) into a new installation.
+
+To check the [owner interactions](docs/interactions.md) after the smoke test,
+use `npx playwright install chromium` and `npm run check:ui`, or provide
+`CHROMIUM_PATH` for an installed browser. This test also publishes fictional
+revisions to the local demo.
+
+## Edit, compare and publish
+
+1. Pick an item or a profile. **Edit item** jumps to that record. Published
+   identifiers stay stable in the form. Review grants before removing or
+   reusing any project ID. Library changes do not change client credentials.
+2. Try **Preview changes** with a project and a short sample task. Compare
+   notes, full defaults, optional matches, ranking reasons and accessible
+   items. Expand a title to inspect the text. Word counts cover notes and
+   default bodies only. They are not token or cost estimates.
+3. Inspect affected profiles, including inherited changes and new visibility.
+   Select a profile to inspect its actual result. Confirm new connections with
+   the project's own client and its expected ID, repository alias and a known
+   item. Preview cannot confirm the installed client or its grants.
+4. Review the changed fields and confirm **Publish revision**. Publication
+   requires the revision you started from. If another edit wins, inspect the
+   newer changes, choose the version to keep for conflicts and combine the
+   draft. Unrelated field edits survive. Each item's delivery settings are
+   compared together, so concurrent edits to different assignments can combine.
+   Review again before publishing.
+
+The editor keeps your draft in memory. Closing it, locking or reloading can
+discard work. Download the draft to keep a private copy. History lets you
+inspect a revision, export it, restore an individual record into the draft,
+or stage a complete rollback. Publishing adds a revision. Removing an item
+from the form or history also clears its profile assignments. After a selective
+restore or conflict, check assignments and references. If an item is missing,
+restore it from history or clear its assignment in the affected profile.
+
+### Maintain a small library
+
+Give a profile a short default, keep detail in optional items and point to
+one working local example with a focused check. A preference can record
+an owner's decision, scope, exceptions and date. Keep suggestions distinct
+from actual rulings. Never put owner-only information into a shared profile.
+
+The preview flags duplicate titles, repeated passages, items outside all
+profiles and explicit `[[item-id]]` references that a recipient cannot open.
+Use a standalone line such as `Review by 2027-06-01` for a dated choice.
+The first 100 notices are advisory. Confirm them in context, especially
+when separate profiles intentionally use the same terminology. Nothing
+expires, runs or publishes automatically. When a model changes, look at
+corrections and [compare matched tasks](docs/evaluation.md), including the
+effect of removing an item. Local comparison results stay outside the Worker.
 
 ## Self-host
 
@@ -73,6 +120,15 @@ applied more than once. Old reader credentials keep their two read-only tools.
 For rollback redeploy the previous Worker and restore clients to their
 previous reader credentials. Keep the added tables and revision history.
 
+### Upgrade the editor and discovery
+
+No D1 migration or grant changes are needed from version 0.2. Deploy the
+new Worker and dashboard together. Check summaries before switching since
+discovery now uses metadata. Existing format-1 snapshots work as stored.
+Before downgrading to an older Worker, republish a compatible revision
+without `onDemand`. An old reader ignores the override and loads inherited
+defaults again. Its publisher rejects the new field. Keep backups private.
+
 ### Enable project feedback
 
 By default `npm run setup` creates an empty contributor map. For each project
@@ -100,12 +156,28 @@ refresh its tool list. Older bridges need a restart to pick up any change.
 - Call `context` with `{"project":"example/workshop","task":"equipment lending"}`.
   The project can also be an ID or a GitHub HTTPS or SSH remote. Send a short
   description, avoiding confidential task details. The response includes inherited
-  notes, always-loaded items and up to ten ranked matches.
+  notes, always-loaded items and up to three task matches. A blank or
+  omitted task browses the first ten optional entries. An unrelated task can
+  return zero matches. A named item remains available through `get` even if it
+  did not rank.
 - Call `get` with `{"project":"workshop","id":"equipment-loans","revision":1}`,
   using the returned revision. Refresh context when the library changes.
 - The same JSON inputs work at POST `/api/context` and POST `/api/get`.
   Owner endpoints are GET and PUT `/admin/library` with a `{revision,library}`
   envelope and GET `/admin/history`. Use `?revision=N` to read prior versions.
+
+### Owner preview API
+
+POST `/admin/preview` with the same `{revision, library}` envelope as a publish
+and optional `project` (a stable profile ID) and `task`. Use revision zero on an
+empty instance. The selected profile may exist on only one side. The response
+includes `before`, `after`, counts per affected profile and maintenance notices.
+The two views give notes, default and optional IDs, word counts, source
+profiles and suggested items with scores. Use `normalize: true` to also
+receive the validated library on JSON import. A stale base returns 409.
+This owner-only operation writes nothing, does not retain tasks, and does
+not fetch contributor questions. The client applies the same limits as
+publication. The agent tool set is unchanged.
 
 ## Learn from other projects
 
@@ -153,7 +225,9 @@ refresh its tool list. Older bridges need a restart to pick up any change.
    Each has an opaque `id`, `item`, `prompt` and `expires` in Unix seconds.
    Project names and the original observation stay private. Questions last
    14 days and appear only while the project receives the same item content.
-   No polling or scheduled job is needed.
+   Moving a default to on-demand delivery keeps the question active and
+   shifts delivery to `get`. Local omission tests never earn confirmation of
+   an item edit. No polling or scheduled job is needed.
 
 4. **Measure outcomes.** Answer only after trying the guidance. Use the same
    feedback operation with `question` set to the question ID, the requested
@@ -184,12 +258,23 @@ For `address` supply the published `revision` and optional `item`. PUT
 ## Library contract
 
 A profile inherits one parent. From root to leaf, each profile adds
-`include` and `always`, then removes `exclude`. Notes accumulate.
+`include` and `always`, optionally clears automatic loading with `onDemand`,
+then removes `exclude`. Notes accumulate. `onDemand` alone grants no access.
+A profile cannot set both `always` and `onDemand` for the same item.
+For example a child with `"onDemand": ["handbook"]` can still fetch its
+parent's default handbook without receiving it on every task. A later
+descendant can restore automatic delivery with `always`.
 Keep always-loaded material short. Supported item kinds are guide, preference,
 skill, pattern, reference and evaluation. Markdown is plain text. Package
 supporting material as separate entries. The library is limited to 500 items,
-300 profiles and a 1.5 MB request. Search ranks term matches in metadata and
-body text. Each revision stores a complete snapshot.
+300 profiles and a 1.5 MB request. Each revision stores a complete snapshot.
+
+Task discovery scores whole terms in IDs and titles twice as highly as terms
+in summaries, preferring exact IDs and titles. It accepts two-letter terms,
+ignores common English words and handles simple English plurals. Ties use ID
+order. Include relevant terms directly in the summary. Body text, field
+names, kinds and hidden items do not contribute. Use the dashboard filter for
+full-text browsing.
 
 This release has no automatic code execution, two-way sync or native OS Plugin.
 For a governed host, retain the reviewed revision and apply the host's own

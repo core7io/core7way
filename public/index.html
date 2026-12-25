@@ -3,8 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/way.svg" />
     <title>Core7 Way · Library</title>
     <link rel="stylesheet" href="/way.css" />
+    <link rel="stylesheet" href="/editor.css" />
     <script type="module" src="/way.js"></script>
   </head>
   <body>
@@ -32,7 +34,7 @@
           <h1>Library</h1>
           <button id="feedback-open">Feedback</button>
           <button id="export">Export JSON</button
-          ><button id="edit">Edit library</button>
+          ><button id="edit" class="accent">Edit library</button>
         </div>
         <div class="layout">
           <aside>
@@ -43,13 +45,14 @@
                 id="search"
                 placeholder="Search guidance"
             /></label>
-            <div id="list"></div>
+            <div id="list" class="nav-list" aria-label="Guidance"></div>
           </aside>
           <article>
             <small id="kind"></small>
             <h2 id="title"></h2>
             <p id="summary"></p>
             <pre id="body"></pre>
+            <button id="edit-item" hidden>Edit item</button>
           </article>
         </div>
       </section>
@@ -172,23 +175,145 @@
           </div>
         </form>
       </dialog>
-      <section hidden id="editor">
-        <div class="row">
-          <h1>Edit library</h1>
-          <button id="cancel">Cancel</button
-          ><button class="accent" id="save">Publish revision</button>
+      <section hidden id="editor" aria-label="Library editor">
+        <div class="desk-header">
+          <div>
+            <small id="base-label">PRIVATE DRAFT</small>
+            <h1 id="desk-title">Edit library</h1>
+          </div>
+          <div class="toolbar">
+            <button id="cancel">Close</button>
+            <button hidden id="back-edit">← Edit draft</button>
+            <button hidden class="accent" id="save" disabled>
+              Publish revision
+            </button>
+            <button id="history-open">History</button>
+            <button id="json-open">Import / export</button>
+            <button id="review" class="accent">Preview changes</button>
+          </div>
         </div>
-        <label>Start from a revision<select id="history"></select></label>
-        <p>
-          Publishing replaces the current library and keeps earlier revisions in
-          history.
-        </p>
-        <textarea
-          aria-label="Library JSON"
-          spellcheck="false"
-          id="json"
-        ></textarea>
+        <p id="draft-status" role="status"></p>
+        <section id="writing" class="layout">
+          <aside>
+            <div class="switch">
+              <button id="items" aria-pressed="true">Items</button>
+              <button id="profiles-tab" aria-pressed="false">Profiles</button>
+            </div>
+            <label
+              >Find in draft<input
+                type="search"
+                id="draft-search"
+                placeholder="Title, ID or text"
+            /></label>
+            <div class="nav-list" id="draft-list"></div>
+            <button id="add">+ New item</button>
+          </aside>
+          <article id="fields"></article>
+        </section>
+        <section hidden id="preview" aria-label="Draft preview">
+          <div class="probe">
+            <label>Project<select id="preview-project"></select></label>
+            <label
+              >Sample task<input
+                type="search"
+                id="task"
+                maxlength="2000"
+                placeholder="Try a typical task"
+            /></label>
+            <button id="try">Run preview</button>
+          </div>
+          <div id="comparison" aria-live="polite"></div>
+          <div id="impact"></div>
+          <div id="maintenance"></div>
+          <div id="changes"></div>
+        </section>
+        <section hidden id="conflict" aria-label="Resolve changes">
+          <article>
+            <h2 id="conflict-heading">Another revision was published</h2>
+            <p>
+              Your edits are still here. Review the newer changes before
+              continuing. Nothing will be published yet.
+            </p>
+            <div id="updates"></div>
+            <div id="choices"></div>
+            <div class="toolbar">
+              <button id="keep">Return to my draft</button>
+              <button id="download">Download draft</button>
+              <button id="resolve" class="accent">Combine into draft</button>
+            </div>
+          </article>
+        </section>
       </section>
+      <dialog id="new-record" aria-labelledby="new-title">
+        <form id="create">
+          <h2 id="new-title">New item</h2>
+          <label
+            >Stable ID<input
+              id="identifier"
+              required
+              maxlength="96"
+              pattern="[a-z0-9][a-z0-9._\-]{0,95}"
+              placeholder="example-id"
+              autocomplete="off"
+          /></label>
+          <p>
+            Use lowercase letters, numbers, dots, underscores or hyphens. Start
+            with a letter or number.
+          </p>
+          <p role="alert"></p>
+          <div class="row">
+            <button type="button" data-close>Cancel</button
+            ><button class="accent">Create in draft</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="versions" class="wide" aria-labelledby="versions-heading">
+        <article>
+          <h2 id="versions-heading">Revision history</h2>
+          <label>Compare draft with<select id="history"></select></label>
+          <p>
+            Restore individual records or the entire revision into your draft.
+            Review changes before publishing.
+          </p>
+          <p role="alert"></p>
+          <div id="historical"></div>
+          <div class="toolbar">
+            <button id="old-export">Export revision</button>
+            <button id="restore">Restore entire revision</button>
+            <button data-close class="accent">Done</button>
+          </div>
+        </article>
+      </dialog>
+      <dialog id="exchange" class="wide" aria-labelledby="exchange-heading">
+        <article>
+          <h2 id="exchange-heading">Import and export</h2>
+          <p>
+            Export a private copy or paste a complete library. Applying JSON
+            replaces the in-memory draft.
+          </p>
+          <label
+            >Library JSON<textarea id="json" spellcheck="false"></textarea>
+          </label>
+          <p role="alert"></p>
+          <div class="toolbar">
+            <button id="export-draft">Download draft</button>
+            <button data-close>Cancel</button>
+            <button class="accent" id="apply">Apply JSON</button>
+          </div>
+        </article>
+      </dialog>
+      <dialog id="confirm-publish" aria-labelledby="publish-heading">
+        <article>
+          <small>OWNER REVIEW</small>
+          <h2 id="publish-heading">Publish this revision?</h2>
+          <p id="publish-summary"></p>
+          <p role="alert"></p>
+          <div class="toolbar">
+            <button data-close autofocus>Back to preview</button>
+            <button class="accent" id="publish">Publish now</button>
+          </div>
+        </article>
+      </dialog>
     </main>
   </body>
 </html>
