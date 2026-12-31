@@ -1,6 +1,6 @@
 // Writes only to the disposable local demo. Run after test/smoke.mjs.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import sample from "../examples/library.json" with { type: "json" };
 
@@ -33,7 +33,9 @@ assert.equal(
 );
 const baseline = await library({ revision: initial.revision, library: sample });
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH,
+  executablePath:
+    process.env.CHROMIUM_PATH ??
+    ["/usr/bin/chromium", "/usr/bin/google-chrome-stable"].find(existsSync),
 });
 try {
   const context = await browser.newContext({
