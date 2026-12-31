@@ -32,9 +32,9 @@ Open http://localhost:8798 and enter OWNER_TOKEN from the ignored
 [example](examples/library.json) into a new installation.
 
 To check the [owner interactions](docs/interactions.md) after the smoke test,
-use `npx playwright install chromium` and `npm run check:ui`, or provide
-`CHROMIUM_PATH` for an installed browser. This test also publishes fictional
-revisions to the local demo.
+use `npm run check:ui`. It uses an installed Chromium or Google Chrome, or the
+one from `npx playwright install chromium`; set `CHROMIUM_PATH` to choose
+another. This test also publishes fictional revisions to the local demo.
 
 ## Edit, compare and publish
 
